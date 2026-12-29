@@ -4,8 +4,8 @@ const L4 = { t: 0, w: .5 };
 // ---------- «Лайт»: насыщенный цвет, глубокое небо, дымка синеет вдали и не съедает горы
 if (LITE) {
   LT.fs = LT.fs.replace('c,1.12),0.)', 'c,1.24),0.)').replace('c=mix(c,c*c*(3.-2.*c),.3);', 'c=mix(c,c*c*(3.-2.*c),.42);');
-  { const f = LT.skyBox; LT.skyBox = b => { f(b); BABYLON.Effect.ShadersStore.skyCFragmentShader = 'precision mediump float;varying vec3 vD;uniform samplerCube cub;void main(){vec3 c=textureCube(cub,vD*vec3(1.,-1.,-1.)).rgb;float l=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(l),c,1.45),0.);c=mix(c,c*c*(3.-2.*c),.45);gl_FragColor=vec4(c,1.);}' } }
-  { const f = W.updateSky; W.updateSky = q => { f(q); const d = (1 - (W.night || 0)) * (1 - G.rain * .8); LT.fogC = LT.hor.map((v, i) => lerp(v, v * [.62, .74, .92][i], d)); LT.fog *= lerp(1, .74, d) } }
+  { const f = LT.skyBox; LT.skyBox = b => { f(b); BABYLON.Effect.ShadersStore.skyCFragmentShader = 'precision mediump float;varying vec3 vD;uniform samplerCube cub;void main(){vec3 c=textureCube(cub,vD*vec3(1.,-1.,-1.)).rgb;float l=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(l),c,mix(.8,1.45,smoothstep(.03,.22,l))),0.);c=mix(c,c*c*(3.-2.*c),.45);gl_FragColor=vec4(c,1.);}' } }
+  { const f = W.updateSky; W.updateSky = q => { f(q); const d = (1 - (W.night || 0)) * (1 - G.rain * .8); LT.fogC = LT.hor.map((v, i) => lerp(v, v * [.62, .74, .92][i], d)); LT.fog *= lerp(1, .74, d); const n = W.night || 0; if (n > .02) { const g = (A, m) => { const l = A[0] * .3 + A[1] * .59 + A[2] * .11; return A.map(v => lerp(v, lerp(l, v, .5) * m, n)) }; LT.top = g(LT.top, .72); LT.bot = g(LT.bot, .72); LT.sun = g(LT.sun, .8); LT.zen = g(LT.zen, .7); LT.hor = g(LT.hor, .8); LT.fogC = g(LT.fogC, .8); LT.top0 = [LT.top, LT.bot] } } }
   { const P = BABYLON.PBRMaterial.prototype, f = LT.init; LT.init = () => { f(); const b = P.bindForSubMesh; P.bindForSubMesh = function (w, m, s) { b.call(this, w, m, s); const c = LT.fogC; if (c && this._lt && s.effect) s.effect.setFloat3('ltFog', c[0], c[1], c[2]) } } }
 }
 // ---------- ветер: листва деревьев и пальм качается
