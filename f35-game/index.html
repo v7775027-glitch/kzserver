@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>F-35: метеоритный шторм</title>
+<meta name="claude:search" content="Космическая 3D-аркада на Three.js: истребитель F-35 летит сквозь плотный поток раскалённых метеоритов. Игрок маневрирует, стреляет плазмой, включает форсаж, собирает комбо и ставит рекорд. Тёмный кинематографичный космос с туманностью, планетой с кольцами и HUD истребителя; клавиатура и сенсорный экран. Space shooter, rail shooter, asteroid game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+@font-face{font-family:Sofia;src:url(fonts/sofia-sans-extra-condensed-latin-wght-normal.woff2);font-weight:100 900}
+@font-face{font-family:Sofia;src:url(fonts/sofia-sans-extra-condensed-cyrillic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+:root{color-scheme:dark;--hud:#b9ffd0;--hot:#ff6a3a;--ink:#f1f5f2;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#04060d;color:var(--ink);font:500 20px/1.25 Sofia,"Arial Narrow",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#hudc{pointer-events:none}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:calc(14px + var(--t)) calc(20px + var(--r)) auto calc(20px + var(--l));display:grid;grid-template-columns:1fr minmax(0,360px) 1fr;gap:4px 24px;pointer-events:none;color:var(--hud);text-shadow:0 0 12px #0008,0 1px 2px #000a;transition:opacity .5s}
+body:not(.play) #hud{opacity:0}
+#score{font-size:clamp(40px,6vw,60px);line-height:.85;font-weight:700}
+#combo{font-size:24px;font-weight:700;height:30px;transform-origin:0 50%}
+#combo i{display:block;height:3px;width:110px;background:currentColor;transform-origin:0 50%}
+#combo.on{color:#ffd08a}
+.bars{display:grid;gap:7px;align-content:start}
+.bar{display:grid;grid-template-columns:86px 1fr 44px;align-items:center;gap:8px;font-size:19px;line-height:1}
+.bar b{font-weight:600;text-align:right}
+.bar div{height:11px;border:1px solid currentColor;padding:2px;transform:skewX(-24deg)}
+.bar i{display:block;height:100%;background:currentColor;transform-origin:0 50%}
+.bar.low{color:var(--hot);animation:bl .5s steps(2) infinite}@keyframes bl{50%{opacity:.45}}
+.right{text-align:right;font-size:21px;line-height:1.15}.right b{font-size:32px;font-weight:700}
+#msg{position:fixed;left:0;right:0;top:27%;text-align:center;font-size:clamp(30px,6vw,54px);font-weight:700;line-height:1;pointer-events:none;opacity:0;text-shadow:0 2px 20px #000}
+#msg small{display:block;font-size:22px;font-weight:500;margin-top:8px}
+#msg.show{animation:msg 2.4s ease-out}@keyframes msg{0%{opacity:0;transform:scale(1.25)}12%,75%{opacity:1;transform:none}100%{opacity:0}}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding:calc(24px + var(--t)) calc(clamp(20px,6vw,84px) + var(--r)) calc(clamp(24px,7vh,72px) + var(--b)) calc(clamp(20px,6vw,84px) + var(--l));background:linear-gradient(0deg,#03050bd9,#03050b66 38%,transparent 66%)}
+h1{font-size:clamp(50px,10.5vw,124px);line-height:.84;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+h1 span{display:block;font-size:.46em;font-weight:500;line-height:1.05;letter-spacing:0}
+button{font:700 25px/1 Sofia,"Arial Narrow",sans-serif;color:#1b0a04;background:#ff8a4a;border:0;min-height:58px;padding:0 34px;cursor:pointer;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%);touch-action:manipulation}
+button:hover{background:#ffa66f}button:focus-visible{background:#fff}
+button.alt{background:#ffffff24;color:var(--ink)}button.alt:hover{background:#ffffff3d}
+.row{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:center}
+.keys{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:20px;color:#cfd8d6}.keys b{color:#fff;font-weight:700}
+.credit{font-size:15px;color:#b3bebd;max-width:78ch}.credit a{color:inherit}
+#load{width:min(420px,100%);font-size:20px}#load div{height:4px;background:#ffffff2e;margin-top:8px}#load i{display:block;height:100%;background:#ff8a4a;transform-origin:0 50%;transform:scaleX(0)}
+.stats{display:flex;flex-wrap:wrap;gap:10px 44px}.stats div{font-size:20px;color:#cfd8d6}.stats b{display:block;font-size:clamp(38px,6vw,62px);line-height:.95;color:#fff;font-weight:700}
+#new{color:#ffc07a;font-size:28px;font-weight:700}
+#touch{position:fixed;inset:0;display:none}body.touch.play #touch{display:block}
+#zone{position:absolute;inset:0 45% 0 0}
+#stick{position:absolute;width:132px;height:132px;margin:-66px;border:2px solid #b9ffd059;border-radius:50%;left:calc(100px + var(--l));bottom:calc(34px + var(--b));margin-bottom:0;background:#0a141133;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#b9ffd06b}
+.tb{position:absolute;border-radius:50%;clip-path:none;padding:0;touch-action:none;display:grid;place-items:center;font-size:21px;border:2px solid}
+#fire{width:112px;height:112px;right:calc(22px + var(--r));bottom:calc(34px + var(--b));background:#ff6a3a52;border-color:#ff9a6f;color:#fff}
+#boost{width:84px;height:84px;right:calc(126px + var(--r));bottom:calc(122px + var(--b));background:#4aa8ff3d;border-color:#8fcbff;color:#fff;font-size:18px}
+.tb.on{filter:brightness(1.8)}
+.ic{position:absolute;top:0;min-height:44px;width:44px;padding:0;clip-path:none;background:none;color:var(--hud);font-size:20px}
+#sys{position:fixed;right:calc(12px + var(--r));top:calc(104px + var(--t));display:none;gap:4px}body.play #sys{display:flex}#sys button{position:static}
+#sys svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;filter:drop-shadow(0 1px 2px #000)}
+body.touch .kb{display:none}body:not(.touch) .tc{display:none}
+@media(max-width:720px){#hud{grid-template-columns:1fr 1fr;inset:calc(10px + var(--t)) calc(14px + var(--r)) auto calc(14px + var(--l))}.bars{grid-column:1/-1;grid-row:2}.right{font-size:18px}.right b{font-size:26px}#sys{top:calc(140px + var(--t))}#msg{top:31%}}
+@media(max-height:480px){.screen{gap:9px;padding-bottom:calc(16px + var(--b))}h1{font-size:52px}.credit{font-size:13px}button{min-height:46px}.tb{min-height:0}#sys{top:calc(84px + var(--t))}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="hudc"></canvas>
+<div id="hud">
+  <div><div id="score">0</div><div id="combo"></div></div>
+  <div class="bars"><div class="bar" id="hp"><span>Прочность</span><div><i></i></div><b>100</b></div><div class="bar" id="fuel"><span>Форсаж</span><div><i></i></div><b>100</b></div></div>
+  <div class="right">Сбито <b id="kills">0</b><br>Рекорд <span id="best">0</span></div>
+</div>
+<div id="msg" role="status"></div>
+<div id="touch"><div id="zone"></div><div id="stick"><div id="knob"></div></div><button class="tb" id="boost">Форсаж</button><button class="tb" id="fire">Огонь</button></div>
+<div id="sys"><button class="ic" id="mute" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16 8.5a5 5 0 010 7M18.5 6a9 9 0 010 12"/></svg></button><button class="ic" id="pause" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+
+<section class="screen" id="menu">
+  <h1>F-35 <span>Метеоритный шторм</span></h1>
+  <div id="load"><span>Готовим истребитель к вылету…</span><div><i></i></div></div>
+  <div class="row" id="go" hidden><button id="start">Взлёт</button></div>
+  <div class="keys kb"><span><b>WASD / стрелки</b> манёвр</span><span><b>Пробел</b> огонь</span><span><b>Shift</b> форсаж</span><span><b>A A / D D</b> бочка с уклонением</span><span><b>P</b> пауза</span><span><b>M</b> звук</span></div>
+  <div class="keys tc"><span><b>Левая половина экрана</b> джойстик</span><span><b>Правая</b> огонь и форсаж</span></div>
+  <p class="credit">Модель F-35A Lightning II: <a href="https://sketchfab.com/3d-models/f-35a-lightning-ii-a06d6113cfb44a0aa7b8f17106aca9c4">shangus930, Sketchfab</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, геометрия и текстуры сжаты. Формы астероидов: NASA 3D Resources.</p>
+</section>
+<section class="screen" id="paused" hidden><h1>Пауза</h1><div class="row"><button id="resume">Продолжить</button><button class="alt" id="again2">Начать заново</button></div></section>
+<section class="screen" id="over" hidden>
+  <h1>Борт потерян</h1><div id="new" hidden>Новый рекорд!</div>
+  <div class="stats"><div><b id="oScore"></b>очки</div><div><b id="oKills"></b>сбито метеоритов</div><div><b id="oCombo"></b>лучшее комбо</div><div><b id="oBest"></b>рекорд</div></div>
+  <div class="row"><button id="again">Снова в бой</button><span class="kb">или Enter</span></div>
+</section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
