@@ -69,3 +69,33 @@ if (LITE) { LT.fs = LT.fs.replace('vec3(.03,.2,.27)*(ltL+ltS*.4),.38)', 'vec3(.0
 if (!LITE) {
   { const I = BABYLON.Effect.IncludesShadersStore, k = 'imageProcessingFunctions', h = '#define CUSTOM_IMAGEPROCESSINGFUNCTIONS_UPDATERESULT_ATSTART'; if (I[k]?.includes(h)) { I[k] = I[k].replace(h, h + '\n{float m=max(result.r,max(result.g,result.b));if(m>.42){float e=m-.42,t=.42+e/(1.+e/.85);result.rgb=mix(result.rgb,vec3(m),.22*clamp(e,0.,1.))*t/m;}}'); L4.knee = 1 } }
 }
+// ---------- море в Max: волны, пена у берега, бирюза на мелком месте, солнечная дорожка
+class SeaPlugin extends BABYLON.MaterialPluginBase {
+  constructor(m) { super(m, 'Sea4', 233, { SEA4: false }); this._enable(true) }
+  getClassName() { return 'SeaPlugin' } prepareDefines(d) { d.SEA4 = true } isCompatible() { return true }
+  getUniforms() { return { ubo: [{ name: 'seK', size: 4, type: 'vec4' }], fragment: 'uniform vec4 seK;' } }
+  bindForSubMesh(u) { u.updateFloat4('seK', G.time % 900, 1 - (W.night || 0), G.rain, 0) }
+  getCustomCode(t) { return t === 'fragment' ? { CUSTOM_FRAGMENT_DEFINITIONS: `
+float s4h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float s4n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(s4h(i),s4h(i+vec2(1.,0.)),f.x),mix(s4h(i+vec2(0.,1.)),s4h(i+vec2(1.,1.)),f.x),f.y);}
+float s4w(vec2 p,float t){return s4n(p*.33+vec2(t*.35,t*.12))*1.1+s4n(p*.9-vec2(t*.3,t*.55))*.5+s4n(p*2.3+vec2(t*.9,-t*.5))*.2;}
+float s4F=0.;`, CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
+{vec2 p=vPositionW.xz;float t=seK.x,D=distance(vEyePosition.xyz,vPositionW),sh=vPositionW.x+61.+sin(p.y*.35+t*.6)*1.1+sin(p.y*.09)*1.5;
+float sl=smoothstep(-38.,-2.,sh)*step(vPositionW.x,-55.);surfaceAlbedo=mix(surfaceAlbedo,vec3(.03,.2,.21),sl*.8);
+float w=s4w(p,t),n=1./(1.+D*.01);float f=smoothstep(-9.-2.*sin(t*.7),-1.,sh)*step(vPositionW.x,-55.);f*=.45+.55*sin(sh*2.2-t*1.7+s4n(p*.6)*4.);f*=smoothstep(.25,.75,s4n(p*2.6+t*.3)+f*.45);
+s4F=clamp(max(f,smoothstep(1.24,1.5,w+seK.z*.2)*.7*n),0.,1.);surfaceAlbedo=mix(surfaceAlbedo,vec3(.62,.68,.68),s4F);}`, CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+{vec2 p=vPositionW.xz;float t=seK.x,D=distance(vEyePosition.xyz,vPositionW),k=1./(1.+D*.02),e=.18;float a=s4w(p,t),b=s4w(p+vec2(e,0.),t),c=s4w(p+vec2(0.,e),t);normalW=normalize(normalW+vec3(a-b,0.,a-c)*(.75+seK.z*.6)*k);}` } : null }
+}
+// ---------- мосты ночью: световые линии по тросам и настилу, отблески на воде
+L4.bridges = () => { const b = new VB(10 * PITCH, 8 * PITCH), o = { p: [], c: [], u: [], i: [] }, z = 8 * PITCH, a = 9 * PITCH + 13.4, e = 11 * PITCH - 13.4, m = 10 * PITCH, w = 13.4, D = 52, C = ['#38c8ff', '#ff4fc0']; b.at(0, 0, 0, 0); const Y = x => { const d = Math.abs(x - m); return d < D ? 3.4 + 30 * (d / D) ** 2 : lerp(33.4, 1.2, (d - D) / ((e - a) / 2 - D)) };
+  for (const s of [-1, 1]) { const zz = z + s * (w - .1), zc = zz + s * .9, c = C[s > 0 ? 0 : 1], q = s > 0 ? [.1, .6, 1] : [1, .16, .6]; for (let x = a; x < e - .1; x += (e - a) / 40) b.beam([x, Y(x) + .22, zc], [x + (e - a) / 40, Y(x + (e - a) / 40) + .22, zc], .07, c, 8); b.box(m, -.5, zz + s * .24, e - a, .12, .06, c, 8); for (const t of [-1, 1]) for (const k of [-1, 1]) b.box(m + t * D + k * .98, 1.5, zz + s * 1.88, .08, 32, .08, '#ffd9a0', 8); for (let x = a + 8; x < e; x += 15) GLOW.quad(o, x, zz + s * 8, LAND.wy + .1, 0, s, 9, 11, q.map(v => v * .5)) }
+  L4.br = [b.mesh('neon'), GLOW.mk(o, 'mostG', GLOW.mat('mostG'))].flat().filter(Boolean); for (const m of L4.br) m.isVisible = false };
+{ const f = GLOW.build; GLOW.build = () => { const r = f(); try { L4.bridges() } catch (e) { console.log('ошибка огней моста', e.message) } return r } }
+{ const f = GLOW.tick; GLOW.tick = dt => { f(dt); if (L4.br) { const on = W.night > .1 && !G.indoor; if (on !== L4.bo) { L4.bo = on; for (const m of L4.br) m.isVisible = on } } } }
+{ const f = L4.init; L4.init = () => { f(); if (!LITE && W.sea) new SeaPlugin(W.sea) } }
+// ---------- Ultra для компьютера: ?ultra — мягкие тени в углах, лучи от солнца, гуще трава, чёткие тени
+L4.ultra = /[?&]ultra\b/.test(location.search) && !LITE && !MOBILE;
+if (L4.ultra) { GRS.R = 58; GRS.D = 5;
+  BABYLON.Effect.ShadersStore.godFragmentShader = 'precision highp float;varying vec2 vUV;uniform sampler2D textureSampler;uniform vec4 gd;uniform vec3 gc;void main(){vec4 c=texture2D(textureSampler,vUV);if(gd.z>.01){vec2 d=(gd.xy-vUV)/28.*.8,u=vUV+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5);float s=0.,w=1.;for(int i=0;i<28;i++){vec3 q=texture2D(textureSampler,u).rgb;s+=smoothstep(.72,1.,min(q.r,min(q.g,q.b)))*w;w*=.955;u+=d;}float r=1.-smoothstep(.0,.95,distance(vUV,gd.xy));c.rgb+=gc*s/28.*gd.z*r*(1.-c.rgb*.6);}gl_FragColor=c;}';
+  G.ultraOn = () => { const S = G.scene, cam = G.camera; if (L4.uo) return; L4.uo = 1; try { const s = L4.ssao = new BABYLON.SSAO2RenderingPipeline('ao', S, { ssaoRatio: .6, blurRatio: 1 }, [cam]); s.radius = 1.6; s.totalStrength = 1.15; s.samples = 16; s.maxZ = 160; s.minZAspect = .4; s.expensiveBlur = true; s.base = .02 } catch (e) { console.log('ошибка затенения', e.message) }
+    const g = L4.god = new BABYLON.PostProcess('god', 'god', ['gd', 'gc'], null, 1, cam); g.onApply = e => { const d = SUN.d; let k = 0, x = 0, y = 0; if (d && !G.indoor) { const v = V3.TransformCoordinates(new V3(cam.globalPosition.x + d.x * 900, cam.globalPosition.y + d.y * 900, cam.globalPosition.z + d.z * 900), S.getTransformMatrix()), f = cam.getForwardRay().direction; x = v.x * .5 + .5; y = v.y * .5 + .5; k = clamp((f.x * d.x + f.y * d.y + f.z * d.z) * 1.6 - .3, 0, 1) * SUN.k } const w = clamp((20.5 - G.hour) / 4, 0, 1); e.setFloat4('gd', x, y, k * 1.5, 0); e.setFloat3('gc', 1, lerp(.6, .95, w), lerp(.3, .82, w)) } } }
