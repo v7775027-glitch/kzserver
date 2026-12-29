@@ -123,3 +123,5 @@ body:has(#tune:not([hidden])) #hud{visibility:hidden}
 .touch #task{top:58px}@media(orientation:portrait){.touch #task{top:60px}}
 .foto #teach,.foto #banner{display:none!important}
 :is(#cmq,#cmq2){background:#0d1621;color:#fff;border:1px solid #3a5270;border-radius:6px}:is(#cmq,#cmq2)::placeholder{color:#9fb0c4}.touch #bcam{top:70px!important}
+
+#pane #dst{width:auto;max-width:100%;height:min(48vh,300px);margin:0 auto;cursor:none}#pane #kit{width:auto;height:min(46vh,300px)}#pane .cmp:has(#kit){grid-template-columns:auto 1fr}#pane .kt{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-content:start}#pane .kt button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}#pane .kt span{color:#ffc545}#pane.ct{left:auto;right:18px;transform:translateY(-50%);width:min(400px,calc(100% - 24px))}#pane .jr{position:relative}#pane .jr:after{content:"";position:absolute;left:60%;top:-3px;bottom:-3px;width:2px;background:#fff}
