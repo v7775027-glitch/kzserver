@@ -1,7 +1,7 @@
 'use strict';
 // Вызовы внутри зданий, большие операции, комната операций, «Таран», новости, медали и начальник
 const HQ = { medals: store.get('medals', []), bombs: () => HQ.bags?.filter(b => !b.seen) || [], susp: 0 };
-Object.assign(FLEET, { ram: { name: 'Таран', sub: 'Тяжёлый грузовик спецназа, ломает стены', body: 'grom', paint: '#23282e', livery: 'swat', bar: 1 }, fire: { name: 'Пожарная', sub: 'Расчёт спасателей', body: 'amb', paint: '#b01c14', bar: 1 }, sapper: { name: 'Сапёры', sub: 'Группа разминирования', body: 'svan', paint: '#39424a', bar: 1 }, medal: { name: 'Гурами Золото', sub: 'Награда за четыре медали', body: 'gour', paint: '#a8842c', bar: 0, hide: 1 } });
+Object.assign(FLEET, { ram: { name: 'Таран', sub: 'Тяжёлый грузовик спецназа, ломает стены', body: 'grom', paint: '#737b83', livery: 'swat', bar: 1 }, fire: { name: 'Пожарная', sub: 'Расчёт спасателей', body: 'amb', paint: '#b01c14', bar: 1 }, sapper: { name: 'Сапёры', sub: 'Группа разминирования', body: 'svan', paint: '#39424a', bar: 1 }, medal: { name: 'Гурами Золото', sub: 'Награда за четыре медали', body: 'gour', paint: '#a8842c', bar: 0, hide: 1 } });
 for (const r of ROLES) if (r.id === 'swat') r.cars.push('ram');
 // ---------- «Таран»: нос на машине и пролом стены
 { const f = G.fleetCar; G.fleetCar = (id, x, z, h, own) => { const c = f(id, x, z, h, own); if (id === 'ram') HQ.nose(c); return c } }
