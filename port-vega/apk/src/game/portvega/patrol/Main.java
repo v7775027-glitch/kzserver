@@ -25,7 +25,7 @@ import org.json.JSONObject;
 public class Main extends Activity {
   static final String HOST = "portvega.local", START = "https://" + HOST + "/index.html?" + Flavor.ID;
   static final Map<String, String> MIME = new HashMap<>();
-  static { String[] m = {"html", "text/html", "js", "text/javascript", "css", "text/css", "json", "application/json", "glb", "model/gltf-binary", "mp3", "audio/mpeg"}; for (int i = 0; i < m.length; i += 2) MIME.put(m[i], m[i + 1]); }
+  static { String[] m = {"html", "text/html", "js", "text/javascript", "css", "text/css", "json", "application/json", "glb", "model/gltf-binary", "mp3", "audio/mpeg", "webp", "image/webp"}; for (int i = 0; i < m.length; i += 2) MIME.put(m[i], m[i + 1]); }
   WebView web; int falls;
 
   @Override protected void onCreate(Bundle b) {
