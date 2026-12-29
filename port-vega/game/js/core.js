@@ -41,12 +41,14 @@ const HWY = (x, z) => x > CX - 10 || z < 10 && x > (CANAL + 1) * PITCH + 12; // 
 const NAV = { t: new Map(), field(i, j) { const k = i * N + j; let f = NAV.t.get(k); if (f) return f; f = new Float32Array(NX * N).fill(1e9); f[k] = 0; const Q = [[i, j]]; while (Q.length) { const [a, b] = Q.shift(); for (let d = 0; d < 4; d++) if (edge(a, b, d)) { const x = a + [1, 0, -1, 0][d], z = b + [0, 1, 0, -1][d], n = x * N + z; if (f[n] > 1e8) { f[n] = f[a * N + b] + 1; Q.push([x, z]) } } } NAV.t.set(k, f); return f },
   path(a, b, d0) { const f = NAV.field(...b), P = [a]; let [i, j] = a, d = d0; while (f[i * N + j] > 0 && P.length < 90) { let bd = -1; for (let k = 0; k < 4; k++) if (edge(i, j, k)) { const n = (i + [1, 0, -1, 0][k]) * N + j + [0, 1, 0, -1][k]; if (f[n] < f[i * N + j] && (bd < 0 || k === d)) bd = k } if (bd < 0) break; d = bd; i += [1, 0, -1, 0][d]; j += [0, 1, 0, -1][d]; P.push([i, j]) } return P } };
 const inBlock = (x, z) => { const h = RW / 2; if (x < -h || z < -h || x > CX + h || z > CITY + h) return false; const i = Math.round(x / PITCH), j = Math.round(z / PITCH), a = Math.abs(x - i * PITCH) > h, b = Math.abs(z - j * PITCH) > h; if (a && b) return true; if (!a && !b) return false; return a ? NOROAD.has('h:' + Math.floor(x / PITCH) + ',' + j) : NOROAD.has('v:' + i + ',' + Math.floor(z / PITCH)) };
-const FLOORS = [], PLACES = []; // приподнятые полы и лестницы; свои помещения
+const FLOORS = [], PLACES = [], LV = { y: undefined }; // LV.y: на какой высоте искать пол, если этажей несколько
+const lvY = y => y ?? LV.y ?? G.player?.y ?? 0;
+// // приподнятые полы и лестницы; свои помещения
 const baseY = (x, z) => inBlock(x, z) || x < -RW / 2 || z < -RW / 2 || x > CX + RW / 2 || z > CITY + RW / 2 ? CURB : 0, TER = [], FLH = { n: -1, m: null };
 // полы разложены по клеткам 54 на 54 метра: высоту спрашивают тысячи раз за кадр
 const floorsAt = (x, z) => { if (FLH.n !== FLOORS.length) { FLH.n = FLOORS.length; FLH.m = new Map(); for (const f of FLOORS) for (let i = Math.floor(f.x0 / 54); i <= Math.floor(f.x1 / 54); i++) for (let j = Math.floor(f.z0 / 54); j <= Math.floor(f.z1 / 54); j++) { const k = i * 4096 + j, a = FLH.m.get(k); a ? a.push(f) : FLH.m.set(k, [f]) } } return FLH.m.get(Math.floor(x / 54) * 4096 + Math.floor(z / 54)) };
 const terY = (x, z) => { for (const t of TER) if (x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1) return t.y(x, z) };
-const groundY = (x, z) => { const L = floorsAt(x, z); if (L) for (const f of L) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return CURB + (f.f ? f.f(x, z) : f.y); if (z > 640 || x < -200) { const h = terY(x, z); if (h !== undefined) return CURB + h } return baseY(x, z) };
+const groundY = (x, z, y) => { const L = floorsAt(x, z); if (L) for (const f of L) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return CURB + (f.f ? f.f(x, z, y) : f.y); if (z > 640 || x < -200) { const h = terY(x, z); if (h !== undefined) return CURB + h } return baseY(x, z) };
 function streetAt(x, z) { const [i, j] = nearNode(x, z), dx = Math.abs(x - i * PITCH), dz = Math.abs(z - j * PITCH); return { i, j, name: dx < 16 && dz < 16 ? VN[i] + ' / ' + HN[j] : dx < dz ? 'ул. ' + VN[i] : 'ул. ' + HN[j] } }
 
 const STATION = { bi: 2, bj: 3 };

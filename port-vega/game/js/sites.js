@@ -12,7 +12,7 @@ SITE.D = {
   ware: { n: 'Заброшенный склад', g: 'склада', sign: 'СКЛАД 9', fl: 1, H: 7, c: '#7d6f62', tr: '', f: '#77736b', w: '#857a6d', dark: 1, rn: { hall: 'Большой цех', west: 'Мастерская', east: 'Бытовка', cash: 'Стеллажи', b0: 'Разборка машин', b1: 'Тёмная комната', b2: 'Контора' } },
   office: { n: 'Башня «Порт-Сити»', g: 'офиса', sign: 'ПОРТ-СИТИ', fl: 3, H: 11.6, c: '#5d6f7e', tr: '#26435c', f: '#a7abad', w: '#dfe3e6', rn: { hall: 'Холл', west: 'Переговорная', east: 'Кафе', cash: 'Проходная', vault: 'Подвал', of0: 'Отдел продаж', of1: 'Бухгалтерия', of2: 'Серверная', of3: 'Директор', gal: 'Коридор' } } };
 { const at = (u, v) => ({ x: BANK.x + u, z: BANK.z + v }), S = { id: 'bank', n: 'Банк «Порт-Вега»', g: 'банка', x: BANK.x, z: BANK.z, doors: BANK.doors, rooms: BANK.rooms, rn: BANK.rn, H: BANK.H, F2: BANK.F2, fl: 2, ram: [], lines: null, cx: BANK.x + 40, cz: BANK.z + 34 }; SITE.list.push(S); SITE.cur = S; S.in = SITE.inn = null }
-SITE.has = (s, P) => { const u = P.x - s.x, v = P.z - s.z; return !P.roof && u > 14 && u < 66 && v > 14 && v < 54 };
+SITE.has = (s, P) => { const u = P.x - s.x, v = P.z - s.z; if (s.bx) return u > s.bx[0] && v > s.bx[1] && u < s.bx[2] && v < s.bx[3]; return !P.roof && u > 14 && u < 66 && v > 14 && v < 54 };
 SITE.at = (s, u, v) => ({ x: s.x + u, z: s.z + v });
 SITE.get = id => SITE.list.find(s => s.id === id);
 SITE.of = P => SITE.list.find(s => SITE.has(s, P));
@@ -21,7 +21,7 @@ SITE.use = s => { if (typeof s === 'string') s = SITE.get(s); if (!s || SITE.cur
 SITE.top = (s, P) => { const u = P.x - s.x, v = P.z - s.z, y = groundY(P.x, P.z) - CURB; if (s.fl === 1) return s.H - .5; return v > 38 && u > 26.4 && u < 53.6 ? s.H - .6 : v < 26 ? Math.min(s.H - .3, y + 3.2) : Math.max(3, y + 3) };
 SITE.goods = ['#c0392b', '#2f7d4f', '#2b6cb0', '#d9a441', '#8e44ad', '#d8d2c4', '#d35400'];
 
-SITE.build = id => { const d = SITE.D[id], [bi, bj] = Object.keys(CITYZ).find(k => CITYZ[k] === 's_' + id).split(',').map(Number), X = bi * PITCH + RW / 2 + SW, Z = bj * PITCH + RW / 2 + SW, F = d.fl, H = d.H, F2 = 3.6, q = Math.PI / 2, dk = '#23282e';
+SITE.build = id => { if (id === 'pod') return POD.build(); const d = SITE.D[id], [bi, bj] = Object.keys(CITYZ).find(k => CITYZ[k] === 's_' + id).split(',').map(Number), X = bi * PITCH + RW / 2 + SW, Z = bj * PITCH + RW / 2 + SW, F = d.fl, H = d.H, F2 = 3.6, q = Math.PI / 2, dk = '#23282e';
   const s = { ...d, id, x: X, z: Z, doors: [], ram: [], F2, lines: [], up: [], cx: X + 40, cz: Z + 34, rooms: {}, rn: d.rn, civs: [] }; SITE.list.push(s); const prev = [BANK.x, BANK.z, BANK.doors]; BANK.x = X; BANK.z = Z; BANK.doors = s.doors;
   PLACES.push({ id: 5, name: d.n, in: P => SITE.has(s, P), top: P => SITE.top(s, P) });
   const b = new VB(X + 40, Z + 40), K = BK(b, X, Z, d.tr), kw = K.wall, D = BANK.door; K.wall = (x0, z0, x1, z1, h, gaps = [], c = d.w, tr) => { let a = 0; const al = x0 !== x1, L = al ? x1 - x0 : z1 - z0, seg = (p, r) => { if (r - p > .05) s.lines.push(al ? [x0 + p, z0, x0 + r, z0] : [x0, z0 + p, x0, z0 + r]) }; for (const [p, r, , sill] of gaps) { if (sill === undefined) { seg(a, p); a = r } } seg(a, L); kw(x0, z0, x1, z1, h, gaps, c, tr) };

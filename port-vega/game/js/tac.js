@@ -12,7 +12,7 @@ const PANE = (html, f, cls) => { UI.open('pane', 1); const e = $('pane'); e.clas
 // ---------- видимость с учётом этажей и дыма
 TAC.smoked = (a, b) => { for (const c of TAC.clouds) if (c.k === 'smoke' && c.t > 0) { const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz || 1, t = clamp(((c.x - a.x) * dx + (c.z - a.z) * dz) / L, 0, 1); if (d2(a.x + dx * t, a.z + dz * t, c.x, c.z) < c.r * .75) return true } return false };
 TAC.slope = (x, z, dx, dz, max, y, sl) => { if (Math.abs(sl) < .04) return W.ray(x, z, dx, dz, max, y); let t = 0; while (t < max) { const s = Math.min(t < 36 ? 4 : 60, max - t), q = Math.max(1.2, y + sl * t, y + sl * (t + s)), r = W.ray(x + dx * t, z + dz * t, dx, dz, s, q); if (r < s - .001) return t + r; t += s; if (y + sl * t > 40) return max } return max };
-TAC.los = (a, b, ya, yb) => { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < .6) return true; ya ??= (a.y || 0) + 1.4; yb ??= (b.y || 0) + 1.25; return TAC.slope(a.x, a.z, dx / d, dz / d, d, Math.abs(ya - yb) < .9 ? Math.max(ya, yb) : ya, Math.abs(ya - yb) < .9 ? 0 : (yb - ya) / d) >= d - .5 && !TAC.smoked(a, b) };
+TAC.los = (a, b, ya, yb) => { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < .6) return true; ya ??= (a.y || 0) + 1.4; yb ??= (b.y || 0) + 1.25; return TAC.slope(a.x, a.z, dx / d, dz / d, d, Math.abs(ya - yb) < .9 ? Math.max(ya, yb) : ya, Math.abs(ya - yb) < .9 ? 0 : (yb - ya) / d) >= d - .12 && !TAC.smoked(a, b) && !POD.split(a, b) };
 
 // ---------- сетка проходимости банка и поиск пути
 TAC.grid = null;

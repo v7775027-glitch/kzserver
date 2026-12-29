@@ -41,7 +41,7 @@ OBEY.free = p => { const u = p.unit; return u.bye || u.ord || u.back || u.leavin
 { const f = SQ.use; SQ.use = p => { if (f(p)) return true; if (!p.cs || p.car || p.busy || p.st === 'dead' || p.st === 'stun' || OBEY.free(p) || !['swat', 'backup'].includes(p.unit.kind) || p.std?.k === 'free') return false; return !!(p.cmd || TAC.on || p.unit.kind === 'swat') } }
 { const f = UNIT.member; UNIT.member = (p, dt) => { const o = p.q?.[0], u = p.unit; if (o && p.cs) { p.noopen = o.nf && !OBEY.in(p) ? 1 : 0; if (o.stay && p.std?.k === 'hold' && p.v < .3) { p.std.x = p.x; p.std.z = p.z } if (o.nf && o.k === 'go' && p.v < .2 && (o.nt = (o.nt || 0) + dt) > 3) { p.q.shift(); return } }
   // командир уехал или вызов давно закрыт: отряд свободен
-  if (p.cmd && !p.car && (p.partner ? G.player.car && G.player.car.sp > 4 : near(u.c, G.player) > 90 || u.back && u.t > 180)) { p.cmd = 0; p.std = null; if (!p.partner) p.q = [] } return f(p, dt) } }
+  if (p.cmd && !p.car && (p.partner ? G.player.car && G.player.car.sp > 4 : near(u.c, G.player) > 90 && near(p, G.player) > 90 || u.back && u.t > 180)) { p.cmd = 0; p.std = null; if (!p.partner) p.q = [] } return f(p, dt) } }
 { const f = ORD.give; ORD.give = (us, k) => { const r = f(us, k); if (r) for (const u of us) if (u.ord || u.bye || u.leaving) for (const p of u.crew) { p.q = []; p.cmd = 0; p.std = null; p.noopen = 0 } return r } }
 // любой приказ бойцам ставит их под команду; «стоячие» приказы не открывают двери
 OBEY.quiet = new Set(['door', 'face', 'low', 'reload', 'gun', 'say', 'photo', 'part']);
