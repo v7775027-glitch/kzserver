@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"
 const MOBILE = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pv.' + k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem('pv.' + k, JSON.stringify(v)) } catch { } } };
 // качество: 3 ультра, 2 высокая, 1 средняя, 0 низкая; на слабом телефоне сразу низкая
-const MED = /[?&]med\b/.test(location.search), LITE = MED || /[?&]lite\b/.test(location.search); // сборки: «Лайт» и «Медиум» рисуют лёгким шейдером, «Макс» полным
+const MED = /[?&]med\b/.test(location.search), ONE = MOBILE && /[?&]max\b/.test(location.search), LITE = MED || /[?&]lite\b/.test(location.search) || ONE && store.get('qm', (navigator.deviceMemory || 8) < 4 ? 0 : 2) === 0; // сборки: «Лайт» и «Медиум» рисуют лёгким шейдером, «Макс» полным
 const QKEY = MOBILE ? 'qm' : 'q', Q0 = LITE ? 0 : Math.max(0, Math.min(3, store.get(QKEY, MOBILE ? (navigator.deviceMemory || 8) < 4 ? 0 : /[?&]max\b/.test(location.search) ? 2 : 1 : 2)));
 const MDIR = MED ? 'models/m/' : LITE ? 'models/l/' : !MOBILE ? 'models/' : Q0 ? 'models/h/' : 'models/m/'; // телефону свои наборы моделей
 function seeded(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }

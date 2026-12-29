@@ -47,7 +47,7 @@ W.build = async load => {
   const sand = canvasTex('sand', 512, 512, (g, w, h) => { speckle(g, w, h, '206,184,142', 26, 40, R) });
   const pbr = (n, t, u, rough, ns = 1.2) => { const m = new BABYLON.PBRMaterial(n, S); m.albedoTexture = t; t.uScale = t.vScale = 1; if (!MOBILE || Q0) m.bumpTexture = normalFrom(t, ns); m.metallic = 0; m.roughness = rough; m.maxSimultaneousLights = W.q > 0 ? 6 : 4; m._u = u; return m };
   const mA = W.mA = pbr('mAsph', asph, 9, .93, .55), mC = W.mC = pbr('mConc', conc, 3.2, .88), mG = pbr('mGrass', grass, 7, 1), mS = pbr('mSand', sand, 9, 1);
-  W.blackT = BABYLON.RawTexture.CreateRGBATexture(new Uint8Array([0, 0, 0, 255]), 1, 1, S, false, false); if (!MOBILE || Q0) { new WetPlugin(mA, 1); new WetPlugin(mC, .45) }
+  W.blackT = BABYLON.RawTexture.CreateRGBATexture(new Uint8Array([0, 0, 0, 255]), 1, 1, S, false, false); if (!MOBILE || Q0 || LITE) { new WetPlugin(mA, 1); new WetPlugin(mC, .45) }
   const flat = (name, hex, rough = .8) => { const m = new BABYLON.PBRMaterial(name, S); m.albedoColor = C3.FromHexString(hex).toLinearSpace(); m.metallic = 0; m.roughness = rough; m.maxSimultaneousLights = 6; return m };
   // накопитель плоскостей
   const batch = () => ({ p: [], n: [], u: [], i: [] });
