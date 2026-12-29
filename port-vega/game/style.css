@@ -122,3 +122,4 @@ body:has(#tune:not([hidden])) #hud{visibility:hidden}
 .noui :is(#hud>*:not(#tb):not(#voxt):not(#offer):not(#toasts):not(#acts):not(#sub),#stick,#whl,#tb>button:not([data-t=vox])){opacity:0!important}
 .touch #task{top:58px}@media(orientation:portrait){.touch #task{top:60px}}
 .foto #teach,.foto #banner{display:none!important}
+:is(#cmq,#cmq2){background:#0d1621;color:#fff;border:1px solid #3a5270;border-radius:6px}:is(#cmq,#cmq2)::placeholder{color:#9fb0c4}.touch #bcam{top:70px!important}

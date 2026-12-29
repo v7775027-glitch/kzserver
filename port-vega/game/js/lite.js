@@ -127,7 +127,7 @@ if(ltSn.w>.5){float t=ltSn.w;vec2 p=vPositionW.xz;float D=distance(vEyePosition.
 #endif
 vec4 finalColor=vec4(c,alpha);
 {float d=distance(vEyePosition.xyz,vPositionW)*ltE.a;c=mix(ltFog,finalColor.rgb,exp(-d*d))*ltP.w;}
-c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.13),0.);
+c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.12),0.);c=min(c,1.);c=mix(c,c*c*(3.-2.*c),.3);
 gl_FragColor=vec4(sqrt(c),alpha);
 }`;
 LT.init = () => {
