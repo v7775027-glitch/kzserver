@@ -65,3 +65,7 @@ L4.init = () => { const seen = new Set(); for (const k in W.props) if (/palm|tre
 { const f = Ter.prototype.mesh; Ter.prototype.mesh = function (...a) { if (this.col && !this._gn) { this._gn = 1; const c = this.col; this.col = (...q) => { const v = c(...q), k = clamp((v[1] / Math.max(v[0], .001) - .98) * 6, 0, 1) * clamp((v[1] / Math.max(v[2], .001) - 1.2) * 4, 0, 1); return k ? [v[0] * lerp(1, .58, k), v[1] * lerp(1, .92, k), v[2] * lerp(1, 1.12, k)] : v } } return f.apply(this, a) } }
 if (LITE) { LT.fs = LT.fs.replace('vec3(.03,.2,.27)*(ltL+ltS*.4),.38)', 'vec3(.004,.15,.23)*(ltL+ltS*.4),.62)'); const f = L4.init; L4.init = () => { f(); for (const m of G.scene.materials) if (/^mS$|sand/i.test(m.name) && m.albedoColor) m.albedoColor = new C3(.8, .7, .55) } }
 { const f = L4.init; L4.init = () => { f(); const m = G.scene.getMaterialByName('mGrass'); if (m) m.albedoColor = LITE ? new C3(.55, .68, .5) : new C3(.82, 1, .8) } }
+// ---------- без пересвета в Max: яркое плавно сжимается до белого, но не выгорает; ореол только у настоящих огней
+if (!LITE) {
+  { const I = BABYLON.Effect.IncludesShadersStore, k = 'imageProcessingFunctions', h = '#define CUSTOM_IMAGEPROCESSINGFUNCTIONS_UPDATERESULT_ATSTART'; if (I[k]?.includes(h)) { I[k] = I[k].replace(h, h + '\n{float m=max(result.r,max(result.g,result.b));if(m>.42){float e=m-.42,t=.42+e/(1.+e/.85);result.rgb=mix(result.rgb,vec3(m),.22*clamp(e,0.,1.))*t/m;}}'); L4.knee = 1 } }
+}
