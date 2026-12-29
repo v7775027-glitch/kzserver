@@ -21,10 +21,10 @@ WASD или стрелки — манёвр, Пробел — огонь, Shift 
 - `src/sky.js` — туманность, звезда, планета, пыль, дымка
 - `src/fx.js` — частицы, выстрелы, обработка кадра
 - `src/audio.js` — синтез звука
-- `f35.glb` — модель, сжатая с 30,7 до 4 МБ (можно заменить оригиналом под тем же именем)
-- `asteroids.glb` — формы шести реальных астероидов
+- `f35.glb` — модель, сжатая с 30,7 до 3 МБ (можно заменить оригиналом под тем же именем)
+- `asteroids.glb` — 10 метеоритов в двух уровнях детализации
 
 ## Авторство
 - «F-35A Lightning II», [shangus930, Sketchfab](https://sketchfab.com/3d-models/f-35a-lightning-ii-a06d6113cfb44a0aa7b8f17106aca9c4), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Изменения: упрощена геометрия шасси и кабины, сжаты текстуры. Указание автора обязательно.
-- Формы астероидов: [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources), упрощены.
+- «Asteroids Pack (rocky version)», [SebastianSosnowski, Sketchfab](https://sketchfab.com/3d-models/asteroids-pack-rocky-version-adde1ecf129e4509be8af61b84bafa85), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Изменения: добавлены упрощённые версии, кратеры и лавовые трещины, сжаты текстуры. Указание автора обязательно.
 - Three.js — MIT. Шрифт Sofia Sans — SIL OFL 1.1.

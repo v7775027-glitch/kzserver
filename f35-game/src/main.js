@@ -17,7 +17,8 @@ const TOUCH = matchMedia('(pointer:coarse)').matches; document.body.classList.to
 // ───────── Рендер
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
-let ratio = Math.min(devicePixelRatio || 1, 1.5);
+let ratio = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 1.5);
+const ROCKS = { n: TOUCH ? 150 : 380 };
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0b1a30, 0.0031);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 6000);
 const sky = bakeSky(renderer, TOUCH ? 512 : 1024);
@@ -25,21 +26,22 @@ scene.background = sky.background; scene.environment = sky.envMap; scene.environ
 
 // Далёкая звезда светит из глубины кадра навстречу камере: даёт контур, остальные источники раскрывают объём
 const L = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); scene.add(l); return l; };
-L(0xffcf9c, 2.5, STAR_DIR.x * 10, STAR_DIR.y * 10, STAR_DIR.z * 10);
+L(0xffdcb8, 2.3, STAR_DIR.x * 10, STAR_DIR.y * 10, STAR_DIR.z * 10);
 L(0x4d9dff, 2.4, -9, 2.5, -4.5);
 L(0xb9d2ff, 0.8, -3, 7, 9);
 
 const far = new THREE.Group(); scene.add(far);
-const stars = makeStars(TOUCH ? 2200 : 4200), star = makeStar(), planet = makePlanet(); far.add(stars, star, planet);
-const dust = makeDust(TOUCH ? 500 : 1000), haze = makeHaze(TOUCH ? 8 : 16); scene.add(dust, haze);
+const stars = makeStars(TOUCH ? 2200 : 4200), star = makeStar(), planet = makePlanet(renderer); far.add(stars, star, planet);
+const dust = makeDust(TOUCH ? 500 : 1000), haze = makeHaze(TOUCH ? 5 : 16); scene.add(dust, haze);
 
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: TOUCH ? 2 : 4 });
 const composer = new EffectComposer(renderer, target);
-const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.5, 0.55, 1.0), cinema = new ShaderPass(CinemaShader(TOUCH ? 10 : 24));
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.5, 0.55, 1.0), cinema = new ShaderPass(CinemaShader(TOUCH ? 8 : 24, TOUCH ? 4 : 7));
+bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace(/gl_FragColor = ([^;]+);/, 'vec4 o = $1; float k = o.r + o.g + o.b; gl_FragColor = (k >= 0. && k < 1e4) ? min(o, 14.) : vec4(0.);');
 cinema.uniforms.tRays.value = bloom.renderTargetsVertical[2].texture; // лучи берём из уже размытых ярких областей
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(cinema); composer.addPass(new OutputPass());
 
-const fire = new Particles(scene, TOUCH ? 500 : 900, true), sparks = new Particles(scene, TOUCH ? 600 : 1200, false), waves = new Waves(scene), bolts = new Bolts(scene);
+const fire = new Particles(scene, TOUCH ? 260 : 900, true, TOUCH ? 150 : 300), sparks = new Particles(scene, TOUCH ? 400 : 1200, false), waves = new Waves(scene), bolts = new Bolts(scene);
 const blast = new THREE.PointLight(0xff8a45, 0, 160, 1.4); scene.add(blast);
 const sound = new Sound(), hudc = $('hudc'), hx = hudc.getContext('2d');
 
@@ -47,17 +49,20 @@ let W = 1, H = 1, limX = 20, limY = 10.5, portrait = 0, hdpr = 1;
 function resize() {
   W = innerWidth; H = innerHeight; camera.aspect = W / H; portrait = smoothstep(1.35 - W / H, 0, 0.9);
   renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); composer.setPixelRatio(ratio); composer.setSize(W, H);
-  bloom.setSize(W * ratio / 2, H * ratio / 2); // свечение считаем в половинном разрешении
-  hdpr = Math.min(devicePixelRatio || 1, 2); hudc.width = W * hdpr; hudc.height = H * hdpr;
+  { const k = 2; bloom.setSize(W * ratio / k, H * ratio / k); } // свечение считаем в половинном разрешении
+  hdpr = Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 2); hudc.width = W * hdpr; hudc.height = H * hdpr;
   limX = lerp(20, 9, portrait); limY = lerp(10.5, 13, portrait);
   const ph = H * ratio / (2 * Math.tan(THREE.MathUtils.degToRad(31))); fire.m.uniforms.h.value = sparks.m.uniforms.h.value = ph; stars.material.uniforms.dpr.value = ratio * 1.25; cinema.uniforms.asp.value = W / H;
 }
-addEventListener('resize', resize); resize();
+let dirty = false; // размер меняем только перед отрисовкой кадра: так экран не мигает чёрным
+addEventListener('resize', () => { if (innerWidth !== W || innerHeight !== H) dirty = true; }); resize();
+$('gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (mode === 'play') pause(true); });
+$('gl').addEventListener('webglcontextrestored', () => location.reload());
 
 // ───────── Состояние
 let rocks, jet, mode = 'load', time = 0, best = 0; try { best = +localStorage.getItem('f35-best') || 0; } catch {}
 const S = {}, P = { x: 0, y: 0, vx: 0, vy: 0, roll: 0, pitch: 0, yaw: 0 }, aim = new THREE.Vector3(0, 0, -1), aimPt = new THREE.Vector3(), cam = { trauma: 0, fov: 62, k: 0, roll: 0 };
-const floats = []; let blastT = 0, slow = 1;
+const floats = [], FX = TOUCH ? 0.55 : 1; let blastT = 0, slow = 1;
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
 $('best').textContent = best.toLocaleString('ru');
 
@@ -95,14 +100,14 @@ function boss() {
 }
 function explode(a, size) {
   const k = size / 5, p = a.pos, n = Math.min(1.7, 0.45 + k * 0.55), flow = S.speed * 0.25;
-  for (let i = 0; i < 16 * n; i++) { v1.randomDirection(); const s = rnd(2, 11) * (0.6 + k); fire.emit(p.x + v1.x * size * 0.4, p.y + v1.y * size * 0.4, p.z + v1.z * size * 0.4, v1.x * s, v1.y * s, v1.z * s + flow, rnd(1.6, 3.2), rnd(0.45, 1.1), 0.22, size * rnd(1.3, 2.7), rnd(0.35, 0.95), 1.3, 2.2); }
-  for (let i = 0; i < 34 * n; i++) { v1.randomDirection(); const s = rnd(14, 62) * (0.7 + k * 0.4); sparks.emit(p.x, p.y, p.z, v1.x * s, v1.y * s, v1.z * s + flow, 7, 3.2, 1, rnd(0.25, 0.75), rnd(0.4, 1.4), 0, 1.5); }
+  for (let i = 0; i < 16 * n * FX; i++) { v1.randomDirection(); const s = rnd(2, 11) * (0.6 + k); fire.emit(p.x + v1.x * size * 0.4, p.y + v1.y * size * 0.4, p.z + v1.z * size * 0.4, v1.x * s, v1.y * s, v1.z * s + flow, rnd(1.6, 3.2), rnd(0.45, 1.1), 0.22, size * rnd(1.3, 2.7), rnd(0.35, 0.95), 1.3, 2.2); }
+  for (let i = 0; i < 34 * n * FX; i++) { v1.randomDirection(); const s = rnd(14, 62) * (0.7 + k * 0.4); sparks.emit(p.x, p.y, p.z, v1.x * s, v1.y * s, v1.z * s + flow, 7, 3.2, 1, rnd(0.25, 0.75), rnd(0.4, 1.4), 0, 1.5); }
   fire.emit(p.x, p.y, p.z, 0, 0, flow, 7, 4.6, 2.6, size * 5, 0.16, 0.5, 0);
   waves.spawn(p, size * 5.5, 0.55 + k * 0.25, 0xff7a3a, 2.4);
   for (let i = 0; i < Math.min(16, 5 + size * 1.5); i++) { // раскалённые осколки
     const o = rocks.add({ r: size * rnd(0.09, 0.26), debris: true, life: rnd(1.1, 2.4), heat: 2.4, spin: rnd(-12, 12), kind: a.kind, born: 1 }); if (!o) break;
     v1.randomDirection(); o.pos.copy(p).addScaledVector(v1, size * 0.5); o.vel.copy(v1).multiplyScalar(rnd(8, 30)); o.vel.z -= S.speed * 0.6; }
-  blast.position.copy(p); blast.position.z += size * 1.5; blastT = 1; blast.userData.k = Math.min(1800, 250 + size * 420);
+  blast.position.copy(p); blast.position.z += size * 1.5; blastT = 1; blast.userData.k = Math.min(1800, 250 + size * 420, 14 + p.distanceToSquared(jet.root.position) * 1.6);
   sound.boom(clamp(size / 8, 0, 1), clamp((p.x - P.x) / 30, -1, 1));
   cam.trauma = Math.min(1, cam.trauma + clamp(size * 7 / Math.max(22, p.distanceTo(jet.root.position)), 0, 0.75));
 }
@@ -217,7 +222,7 @@ function world(dt, speed) {
     if (z < R + 2.6 + dz * 0.5) { const d = Math.hypot(Math.max(0, Math.abs(x) - 1.7), y); if (d < R + 0.55) { if (hurt(a.boss ? 60 : clamp(6 + a.r * 5.5, 12, 38), a.pos) && !a.boss) kill(a, false); }
       else if (!a.near && d < R + 3 && a.pos.z > J.z && a.threat) { a.near = true; S.score += 75 * mult(); floats.push({ p: a.pos.clone().setZ(-6), t: 0, s: 'Впритирку +' + 75 * mult() }); cam.trauma = Math.min(1, cam.trauma + 0.2); } }
   }
-  rocks.list = rocks.list.filter((a) => !a.dead); for (const n = TOUCH ? 240 : 380; bg < n; bg++) ambient();
+  rocks.list = rocks.list.filter((a) => !a.dead); for (const n = ROCKS.n; bg < n; bg++) ambient();
   fire.update(dt, dz * 0.35); sparks.update(dt, dz * 0.35); waves.update(dt, dz * 0.35);
   blastT = Math.max(0, blastT - dt * 3.6); blast.intensity = blastT * blastT * (blast.userData.k || 0);
 }
@@ -234,7 +239,7 @@ function shoot(dt, boost) { // камера
   cam.trauma = Math.max(0, cam.trauma - dt * 1.5); const s = cam.trauma * cam.trauma, w = time * 34, n = (o) => Math.sin(w + o) * 0.6 + Math.sin(w * 1.73 + o * 2.3) * 0.4;
   camera.position.x += n(0) * s * 0.85; camera.position.y += n(5) * s * 0.7; camera.lookAt(v2); cam.roll = damp(cam.roll, P.vx * -0.0042 * e, 5, dt); camera.rotateZ(cam.roll + n(9) * s * 0.035 + boost * n(3) * 0.002);
   cam.fov = damp(cam.fov, lerp(menu ? 46 : 60, 72, portrait) + boost * 23, 4, dt); camera.fov = cam.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  far.position.copy(camera.position); planet.userData.t.value = star.material.uniforms.t.value = stars.material.uniforms.t.value = time;
+  far.position.copy(camera.position); star.material.uniforms.t.value = stars.material.uniforms.t.value = time;
 }
 
 // ───────── HUD
@@ -242,7 +247,7 @@ const proj = new THREE.Vector3(); const toS = (p) => { proj.copy(p).project(came
 function drawHud(dt) {
   hx.setTransform(hdpr, 0, 0, hdpr, 0, 0); hx.clearRect(0, 0, W, H); if (mode !== 'play' || S.dead || cam.k < 0.9) return;
   const G = '#b9ffd0', path = (c, w, f) => { hx.strokeStyle = c; hx.lineWidth = w; hx.beginPath(); f(); hx.stroke(); }, ln = (a, b, c, d) => { hx.moveTo(a, b); hx.lineTo(c, d); };
-  hx.shadowColor = '#000a'; hx.shadowBlur = 3; const [x, y] = toS(aimPt), [nx, ny] = toS(v1.copy(jet.root.position).addScaledVector(aim, 42)), lk = S.locked, c = lk ? '#ffc27a' : G;
+  if (!TOUCH) { hx.shadowColor = '#000a'; hx.shadowBlur = 3; } const [x, y] = toS(aimPt), [nx, ny] = toS(v1.copy(jet.root.position).addScaledVector(aim, 42)), lk = S.locked, c = lk ? '#ffc27a' : G;
   // Прицел: дальняя марка с упреждением и ближняя рамка
   path(c, 2, () => { hx.arc(x, y, 17, 0, 6.29); for (let i = 0; i < 4; i++) { const a = i * 1.5708; ln(x + Math.cos(a) * 12, y + Math.sin(a) * 12, x + Math.cos(a) * 26, y + Math.sin(a) * 26); } }); hx.fillStyle = c; hx.fillRect(x - 1.5, y - 1.5, 3, 3);
   hx.globalAlpha = 0.55; path(G, 1.5, () => { for (const sx of [-1, 1]) for (const sy of [-1, 1]) { hx.moveTo(nx + sx * 30, ny + sy * 16); hx.lineTo(nx + sx * 30, ny + sy * 26); hx.lineTo(nx + sx * 18, ny + sy * 26); } });
@@ -261,13 +266,21 @@ function dom() {
 }
 
 // ───────── Цикл, динамическое качество
-let last = 0, slowN = 0, acc = 0, frames = 0;
-function quality(raw) { // если кадров мало, постепенно снижаем разрешение
-  if (raw > 0.25) return; acc += raw; if (++frames < 90) return; const f = frames / acc; acc = frames = 0; if (f < 46) slowN++; else slowN = 0;
-  if (slowN >= 2 && ratio > 0.7) { slowN = 0; ratio = Math.max(0.7, ratio - 0.25); resize(); }
+let last = 0, slowN = 0, acc = 0, frames = 0, tier = 0;
+// Если кадров мало, сначала убираем второстепенные эффекты, разрешение снижаем в последнюю очередь и не ниже 1:1
+const TIERS = [
+  () => { cinema.uniforms.rays.value = 0; haze.children.forEach((s, i) => (s.visible = i % 2 === 0)); },
+  () => { ROCKS.n = Math.round(ROCKS.n * 0.65); star.scale.setScalar(0.6); },
+  () => { ratio = Math.max(1, ratio - 0.25); dirty = true; },
+  () => { ratio = 1; dirty = true; haze.visible = false; },
+  () => { bloom.enabled = false; },
+];
+function quality(raw) {
+  if (raw > 0.25) return; acc += raw; if (++frames < 60) return; const f = frames / acc; acc = frames = 0; slowN = f < 45 ? slowN + 1 : 0;
+  if (slowN >= 2 && tier < TIERS.length) { slowN = 0; TIERS[tier++](); }
 }
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (mode === 'pause' || mode === 'load') return; quality(raw); step(Math.min(raw, 0.05)); render();
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (mode === 'pause' || mode === 'load') return; quality(raw); if (dirty) { dirty = false; resize(); } step(Math.min(raw, 0.05)); render();
 }
 function step(dt0) {
   const dt = dt0 * slow; time += dt; if (mode === 'play') play(dt); const flying = mode === 'play' ? S.speed : mode === 'menu' ? 26 : 34;
@@ -275,7 +288,7 @@ function step(dt0) {
 }
 function render() {
   const u = cinema.uniforms; v1.copy(STAR_DIR).multiplyScalar(2300).add(camera.position); v2.copy(STAR_DIR).transformDirection(camera.matrixWorldInverse); const [a, b] = toS(v1); u.star.value.set(a / W, 1 - b / H);
-  u.vis.value = smoothstep(-v2.z, 0.35, 0.75); u.boost.value = jet.power; u.hurt.value = mode === 'play' ? S.hurt : 0; u.flash.value = fxFlash; u.time.value = time; rocks.sync(time); composer.render();
+  u.vis.value = u.rays.value * smoothstep(-v2.z, 0.35, 0.75); u.boost.value = jet.power; u.hurt.value = mode === 'play' ? S.hurt : 0; u.flash.value = fxFlash; u.time.value = time; rocks.sync(time); composer.render();
 }
 
 // ───────── Загрузка
@@ -284,8 +297,13 @@ async function boot() {
   const i = $('load').querySelector('i');
   const [gltf, src] = await Promise.all([loader.loadAsync('./f35.glb', (e) => { i.style.transform = `scaleX(${clamp(e.loaded / (e.total || 4.1e6), 0, 1)})`; }), RockField.sources(loader, './asteroids.glb')]);
   rocks = new RockField(scene, src, 560, camera); jet = new Jet(gltf); scene.add(jet.root); reset(); S.nextBoss = 42;
-  for (let k = 0, n = TOUCH ? 240 : 380; k < n; k++) { ambient(rnd(-420, 25)); } for (const a of rocks.list) a.born = 1;
-  mode = 'menu'; step(0.016); await renderer.compileAsync(scene, camera); $('load').hidden = true; $('go').hidden = false; last = performance.now(); requestAnimationFrame(frame);
+  for (let k = 0, n = ROCKS.n; k < n; k++) { ambient(rnd(-420, 25)); } for (const a of rocks.list) a.born = 1;
+  mode = 'menu'; step(0.016); 
+  // Прогрев: один кадр со всеми эффектами сразу, чтобы первый взрыв не вызывал подвисания
+  const hidden = []; scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  bolts.fire(v1.set(0, 0, -50), v2.set(0, 0, -1), 0); bolts.update(0); rocks.add({ r: 1, born: 1 }).pos.set(3, 0, -10); fire.emit(0, 0, -60, 0, 0, 0, 1, 1, 1, 1, 0.1); sparks.emit(0, 0, -60, 0, 0, 0, 1, 1, 1, 1, 0.1);
+  renderer.setRenderTarget(composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); render();
+  hidden.forEach((o) => (o.visible = false)); bolts.list = []; bolts.update(0); rocks.list.pop(); $('load').hidden = true; $('go').hidden = false; last = performance.now(); requestAnimationFrame(frame);
 }
 boot().catch((e) => { console.error(e); $('load').firstElementChild.textContent = 'Не удалось загрузить модель. Откройте игру через веб-сервер, а не как файл с диска.'; });
-if (location.hash === '#debug') window.game = { S, P, keys, step, render, bolts, camera, renderer, get rocks() { return rocks; }, get mode() { return mode; }, set mode(v) { mode = v; }, start, hurt, boss };
+if (location.hash === '#debug') window.game = { TIERS, frame, S, P, keys, step, render, bolts, camera, renderer, get rocks() { return rocks; }, get mode() { return mode; }, set mode(v) { mode = v; }, start, hurt, boss };

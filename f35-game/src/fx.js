@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import { softTexture } from './sky.js';
 
 export class Particles {
-  constructor(scene, max, puff) {
+  constructor(scene, max, puff, maxPx = 300) {
     this.max = max; this.n = 0; this.head = 0; const f = (k) => new Float32Array(max * k);
     this.p = f(3); this.v = f(3); this.c = f(4); this.s = f(2); this.life = f(1); this.dur = f(1).fill(1); this.grow = f(1); this.base = f(3); this.drag = f(1); this.size = f(1);
     const g = this.g = new THREE.BufferGeometry(); const A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage));
     A('position', this.p, 3); A('c', this.c, 4); A('s', this.s, 2);
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: softTexture(128, puff) }, h: { value: 500 } },
-      vertexShader: `attribute vec4 c;attribute vec2 s;uniform float h;varying vec4 k;varying float r;void main(){k=c;r=s.y;vec4 q=modelViewMatrix*vec4(position,1.);k.a*=mix(.025,1.,smoothstep(10.,80.,-q.z));gl_Position=projectionMatrix*q;gl_PointSize=c.a>0.?min(s.x*h/max(-q.z,1.),300.):0.;}`,
+      vertexShader: `attribute vec4 c;attribute vec2 s;uniform float h;varying vec4 k;varying float r;void main(){k=c;r=s.y;vec4 q=modelViewMatrix*vec4(position,1.);k.a*=mix(.025,1.,smoothstep(10.,80.,-q.z));gl_Position=projectionMatrix*q;gl_PointSize=c.a>0.?min(s.x*h/max(-q.z,1.),${maxPx}.):0.;}`,
       fragmentShader: `uniform sampler2D map;varying vec4 k;varying float r;void main(){vec2 u=gl_PointCoord-.5;float a=cos(r),b=sin(r);u=mat2(a,-b,b,a)*u+.5;gl_FragColor=vec4(k.rgb*k.a*texture2D(map,u).a,1.);}` });
     const o = new THREE.Points(g, this.m); o.frustumCulled = false; scene.add(o);
   }
@@ -32,7 +32,7 @@ export class Waves { // ударные волны
   constructor(scene, n = 6) {
     this.items = Array.from({ length: n }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, c: { value: new THREE.Color() } },
       vertexShader: `varying vec2 u;varying float q;void main(){u=position.xy;q=smoothstep(8.,60.,-(modelViewMatrix*vec4(0.,0.,0.,1.)).z)*.92+.08;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 u;varying float q;uniform float k;uniform vec3 c;void main(){float r=length(u);float e=exp(-pow((r-.86)*(9.+k*20.),2.))+smoothstep(.9,.2,r)*.10*(1.-k);gl_FragColor=vec4(c*q*e*pow(1.-k,1.6)*step(r,1.),1.);}` }));
+      fragmentShader: `varying vec2 u;varying float q;uniform float k;uniform vec3 c;void main(){float r=length(u);float w=(r-.86)*(9.+k*20.);float e=exp(-min(w*w,60.))+(1.-smoothstep(.2,.9,r))*.10*(1.-k);gl_FragColor=vec4(c*q*e*pow(max(1.-k,0.),1.6)*step(r,1.),1.);}` }));
     m.visible = false; m.t = 1; scene.add(m); return m; }); this.i = 0;
   }
   spawn(pos, size, dur, color, k) { const m = this.items[this.i++ % this.items.length]; m.position.copy(pos); m.t = 0; m.dur = dur; m.sz = size; m.visible = true; m.material.uniforms.c.value.set(color).multiplyScalar(k); m.rotation.set((Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, 0); }
@@ -54,19 +54,19 @@ export class Bolts {
 }
 
 /** Лучи звезды сквозь дымку, радиальное размытие на форсаже, хроматика, цветокоррекция, виньетка, зерно. */
-export const CinemaShader = (taps) => ({
-  uniforms: { tDiffuse: { value: null }, tRays: { value: null }, star: { value: new THREE.Vector2(0.5, 0.5) }, vis: { value: 0 }, boost: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, flash: { value: 0 }, asp: { value: 1 } },
+export const CinemaShader = (taps, blur) => ({
+  uniforms: { tDiffuse: { value: null }, tRays: { value: null }, star: { value: new THREE.Vector2(0.5, 0.5) }, vis: { value: 0 }, rays: { value: 1 }, boost: { value: 0 }, hurt: { value: 0 }, time: { value: 0 }, flash: { value: 0 }, asp: { value: 1 } },
   vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader: `varying vec2 u;uniform sampler2D tDiffuse,tRays;uniform vec2 star;uniform float vis,boost,hurt,time,flash,asp;
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     void main(){vec2 c=u-.5;float r2=dot(c*vec2(min(asp,1.4),1.),c);vec3 col;float j=h(gl_FragCoord.xy+fract(time)*61.);
       if(boost>.02||hurt>.02){float k=boost*.115*smoothstep(.015,.3,r2)+hurt*.012;col=vec3(0.);
-        for(int i=0;i<7;i++){float s=(float(i)+j)/7.*k;vec2 d=c*s;col.r+=texture2D(tDiffuse,u-d*1.12).r;col.g+=texture2D(tDiffuse,u-d).g;col.b+=texture2D(tDiffuse,u-d*.86).b;}col/=7.;}
+        for(int i=0;i<${blur};i++){float s=(float(i)+j)/${blur}.*k;vec2 d=c*s;col.r+=texture2D(tDiffuse,u-d*1.12).r;col.g+=texture2D(tDiffuse,u-d).g;col.b+=texture2D(tDiffuse,u-d*.86).b;}col/=${blur}.;}
       else col=texture2D(tDiffuse,u).rgb;
       if(vis>.01){vec2 d=(star-u)/${taps}.*.92,p=u+d*j;float w=1.,sum=0.;
         for(int i=0;i<${taps};i++){vec3 s=texture2D(tRays,clamp(p,.001,.999)).rgb;sum+=min(dot(s,vec3(.3,.5,.2)),2.5)*w;w*=${(taps > 16 ? 0.955 : 0.9).toFixed(3)};p+=d;}
         col+=vec3(1.,.66,.40)*sum/${taps}.*vis*1.5;}
-      float l=dot(col,vec3(.2126,.7152,.0722));
+      float l=dot(col,vec3(.2126,.7152,.0722));if(!(l>=0.&&l<1e4)){col=vec3(0.);l=0.;}   // защита от битых пикселей
       col=mix(vec3(l),col,1.12);
       col*=mix(vec3(.86,.98,1.12),vec3(1.07,1.,.92),smoothstep(.02,.65,l));   // холодные тени, тёплый свет
       col*=1.-smoothstep(.10,.62,r2)*.72;

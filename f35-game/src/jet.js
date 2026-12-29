@@ -14,15 +14,15 @@ function skin(m, toJet, panels) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvJ=(uJet*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vJ;float gPanel;
-        float ln(float x,float w){float d=abs(fract(x)-.5),f=fwidth(x);return (1.-smoothstep(w,w+f*1.2,.5-d))*smoothstep(.6,.1,f);}
+        float ln(float x,float w){float d=abs(fract(x)-.5),f=fwidth(x);return (1.-smoothstep(w,w+f*1.2,.5-d))*(1.-smoothstep(.1,.6,f));}
         float hs(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
         {vec2 p=vec2(abs(vJ.x),vJ.z);p.y+=p.x*.62;               // стреловидность кромок
          vec2 c=p*vec2(.52,.36);c.y+=.5*floor(mod(c.x,2.));
          gPanel=max(ln(c.x,.011),ln(c.y,.008));
          vec2 e=abs(fract(c)-.5);vec2 q=c*vec2(9.,13.);         // ряды заклёпок вдоль стыков
-         float near=max(smoothstep(.44,.455,e.x)*smoothstep(.48,.465,e.x),smoothstep(.455,.465,e.y)*smoothstep(.485,.475,e.y));
-         float riv=near*(1.-smoothstep(.16,.3,length(fract(q)-.5)))*smoothstep(.5,.15,max(fwidth(q.x),fwidth(q.y)));
+         float near=max(smoothstep(.44,.455,e.x)*(1.-smoothstep(.465,.48,e.x)),smoothstep(.455,.465,e.y)*(1.-smoothstep(.475,.485,e.y)));
+         float riv=near*(1.-smoothstep(.16,.3,length(fract(q)-.5)))*(1.-smoothstep(.15,.5,max(fwidth(q.x),fwidth(q.y))));
          float tone=hs(floor(c));
          diffuseColor.rgb*=(.90+.22*tone)*(1.-.5*gPanel)*(1.+riv*.7);}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -49,12 +49,12 @@ const plumeMaterial = (core) => new THREE.ShaderMaterial({
   uniforms: { t: { value: 0 }, p: { value: 0 } },
   vertexShader: `varying vec2 u;varying vec3 n,v;void main(){u=uv;n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}`,
   fragmentShader: `varying vec2 u;varying vec3 n,v;uniform float t,p;${NOISE.replace('i<6', 'i<3')}
-    void main(){float y=1.-u.y;float a=u.x*6.2831;
+    void main(){float y=clamp(1.-u.y,0.,1.);float a=u.x*6.2831;
       float f=fbm(vec3(cos(a)*1.6,sin(a)*1.6,y*4.-t*16.));
-      float face=pow(abs(dot(n,v)),${core ? '1.2' : '1.7'});
+      float face=pow(clamp(abs(dot(n,v)),0.,1.),${core ? '1.2' : '1.7'});
       float fade=pow(1.-y,${core ? '1.5' : '2.1'})*smoothstep(0.,.03,y);
-      float dia=${core ? '.45+.95*pow(.5+.5*cos(y*(24.-p*5.)),4.)*(1.-y)' : '.35+f*1.3'};   // диски Маха
-      vec3 c=${core ? 'mix(vec3(1.,.62,.32),vec3(.62,.8,1.),p)' : 'mix(vec3(1.,.27,.06),vec3(.30,.38,1.),p*smoothstep(.75,.0,y))'};
+      float dia=${core ? '.45+.95*pow(max(.5+.5*cos(y*(24.-p*5.)),0.),4.)*(1.-y)' : '.35+f*1.3'};   // диски Маха
+      vec3 c=${core ? 'mix(vec3(1.,.62,.32),vec3(.62,.8,1.),p)' : 'mix(vec3(1.,.27,.06),vec3(.30,.38,1.),p*(1.-smoothstep(.0,.75,y)))'};
       gl_FragColor=vec4(c*face*fade*dia*(${core ? '2.2+p*4.' : '1.+p*1.6'}),1.);}`,
 });
 
@@ -76,7 +76,7 @@ export class Jet {
         if (/^mat_(4|5)$/.test(name)) {
           m = skin(toPhysical(m), toJet, air);
           Object.assign(m, { clearcoat: 0.22, clearcoatRoughness: 0.36, envMapIntensity: 1.9, metalness: 0.7, roughness: 1 });
-          m.normalScale?.setScalar(1.3); m.color.setScalar(0.46);
+          m.normalScale?.setScalar(1.3); m.color.setRGB(0.37, 0.42, 0.49);
         } else if (name === 'mat_15') {        // фонарь кабины с золотистым напылением
           m = toPhysical(m); Object.assign(m, { metalnessMap: null, roughnessMap: null, metalness: 0.55, roughness: 0.07, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.6, iridescence: 0.55, iridescenceIOR: 1.7, depthWrite: false });
           m.color.set(0xe0a24e); m.specularIntensity = 1;

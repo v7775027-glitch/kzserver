@@ -23,7 +23,7 @@ const nebulaMaterial = () => new THREE.ShaderMaterial({
     float b=fbm(q*1.7-w*2.2+5.);
     float fil=1.-abs(2.*fbm(q*2.4+w*3.4)-1.);          // светящиеся волокна
     fil=pow(clamp(fil,0.,1.),7.);
-    float band=exp(-pow((n.y*.92-n.x*.38+.02+w.y*.35)*2.1,2.)); // полоса галактики
+    float bd=(n.y*.92-n.x*.38+.02+w.y*.35)*2.1;float band=exp(-bd*bd); // полоса галактики
     float cloud=smoothstep(.36,.74,a)*(.25+band);
     float lane=smoothstep(.42,.68,b);                  // тёмные пылевые рукава
     float s=max(dot(n,star),0.);
@@ -93,49 +93,58 @@ export function makeStar() {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
     vertexShader: `varying vec2 u;void main(){u=uv*2.-1.;vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);c.xy+=position.xy;gl_Position=projectionMatrix*c;}`,
     fragmentShader: `varying vec2 u;uniform float t;
-      void main(){float r=length(u),a=atan(u.y,u.x);float e=smoothstep(1.,.35,r);
-        float core=exp(-pow(r*36.,2.))*46.;
+      void main(){float r=length(u),a=atan(u.y,u.x);float e=(1.-smoothstep(.35,1.,r));
+        float core=exp(-min(r*r*1296.,60.))*15.;
         float cor=.022/(r*r*26.+.05);
         float ray=pow(abs(sin(a*3.+.35)),46.)+.5*pow(abs(sin(a*7.+t*.04)),20.)*(.6+.4*sin(a*13.-t*.2));
         float st=exp(-abs(u.y)*150.)*exp(-abs(u.x)*3.2);
-        vec3 c=vec3(1.,.86,.66)*core+vec3(1.,.55,.27)*cor*e+vec3(1.,.72,.48)*ray*.06/(r*4.+.12)*e+vec3(.4,.65,1.)*st*1.5*smoothstep(1.,.6,abs(u.x));
+        vec3 c=vec3(1.,.86,.66)*core+vec3(1.,.55,.27)*cor*e+vec3(1.,.72,.48)*ray*.06/(r*4.+.12)*e+vec3(.4,.65,1.)*st*1.5*(1.-smoothstep(.6,1.,abs(u.x)));
         gl_FragColor=vec4(c,1.);}`,
   });
   const o = new THREE.Mesh(new THREE.PlaneGeometry(1900, 1900), m);
   o.position.copy(STAR_DIR).multiplyScalar(2300); o.frustumCulled = false; return o;
 }
 
-export function makePlanet() {
+/** Рисует шейдер в текстуру один раз, чтобы не считать шум в каждом кадре. */
+function bakeTexture(renderer, w, h, body) {
+  const rt = new THREE.WebGLRenderTarget(w, h, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false, anisotropy: 4 });
+  const m = new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 u;${NOISE.replace('i<6', 'i<5')}\nvoid main(){${body}}` });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; const s = new THREE.Scene(); s.add(q);
+  renderer.setRenderTarget(rt); renderer.render(s, new THREE.Camera()); renderer.setRenderTarget(null); m.dispose(); return rt.texture;
+}
+
+export function makePlanet(renderer) {
+  const clouds = bakeTexture(renderer, 1024, 512, `float a=u.x*6.28318,b=u.y*3.14159;vec3 o=vec3(-cos(a)*sin(b),-cos(b),sin(a)*sin(b));
+    float sw=fbm(o*vec3(3.,9.,3.));float q=fbm(vec3(o.x*1.5,o.y*11.+sw*2.6,o.z*1.5)+4.);
+    vec3 c=mix(vec3(.05,.1,.22),vec3(.36,.5,.62),smoothstep(.3,.62,q));gl_FragColor=vec4(mix(c,vec3(.78,.5,.36),smoothstep(.52,.75,sw)*.7),1.);`);
+  const bands = bakeTexture(renderer, 1024, 4, `float r=1.35+u.x;float d=fbm(vec3(r*26.,3.,1.))*.75+vn(vec3(r*140.,1.,2.))*.25;gl_FragColor=vec4(smoothstep(.3,.75,d));`);
   const g = new THREE.Group(), R = 560;
-  const light = { value: STAR_DIR }, t = { value: 0 };
-  const vs = `varying vec3 n,w,o;void main(){o=normalize(position);n=normalize(mat3(modelMatrix)*normal);vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
+  const light = { value: STAR_DIR };
+  const vs = `varying vec3 n,w;varying vec2 q;void main(){q=uv;n=normalize(mat3(modelMatrix)*normal);vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
   const body = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 64), new THREE.ShaderMaterial({
-    uniforms: { light, t }, vertexShader: vs,
-    fragmentShader: `varying vec3 n,w,o;uniform vec3 light;uniform float t;${NOISE.replace('i<6', 'i<4')}
+    uniforms: { light, clouds: { value: clouds } }, vertexShader: vs,
+    fragmentShader: `varying vec3 n,w;varying vec2 q;uniform vec3 light;uniform sampler2D clouds;
       void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w);
-        float sw=fbm(o*vec3(3.,9.,3.)+t*.004);
-        float b=fbm(vec3(o.x*1.5,o.y*11.+sw*2.6,o.z*1.5)+4.);
-        vec3 c=mix(vec3(.05,.1,.22),vec3(.36,.5,.62),smoothstep(.3,.62,b));
-        c=mix(c,vec3(.78,.5,.36),smoothstep(.52,.75,sw)*.7);
+        vec3 c=texture2D(clouds,q).rgb;
         float d=dot(N,light),day=smoothstep(-.12,.55,d);
-        float f=pow(1.-max(dot(N,V),0.),3.);
+        float f=pow(1.-clamp(dot(N,V),0.,1.),3.);
         vec3 atm=mix(vec3(1.,.42,.2),vec3(.25,.62,1.),smoothstep(-.1,.4,d));
         vec3 col=c*(day*1.6+.018)+atm*f*smoothstep(-.35,.45,d)*2.2+vec3(.03,.07,.16)*f;
         gl_FragColor=vec4(col,1.);}`,
   }));
   const air = new THREE.Mesh(new THREE.SphereGeometry(R * 1.09, 96, 64), new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { light }, vertexShader: vs,
-    fragmentShader: `varying vec3 n,w,o;uniform vec3 light;void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w);
+    fragmentShader: `varying vec3 n,w;uniform vec3 light;void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w);
       float k=max(-dot(N,V),0.);float g=pow(smoothstep(0.,.42,k),2.6);float d=dot(N,light);
       vec3 c=mix(vec3(1.,.4,.16),vec3(.2,.6,1.),smoothstep(-.1,.45,d));
       gl_FragColor=vec4(c*g*(smoothstep(-.45,.6,d)*2.4+.03),1.);}`,
   }));
   const ring = new THREE.Mesh(new THREE.RingGeometry(R * 1.35, R * 2.35, 160, 1), new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { light, c: { value: g.position } },
+    side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { light, bands: { value: bands }, c: { value: g.position } },
     vertexShader: `varying vec3 w;varying float r;void main(){r=length(position.xy)/${R.toFixed(1)};vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `varying vec3 w;varying float r;uniform vec3 light,c;${NOISE.replace('i<6', 'i<4')}
-      void main(){float d=fbm(vec3(r*26.,3.,1.))*.75+vn(vec3(r*140.,1.,2.))*.25;d=smoothstep(.3,.75,d);
-        d*=smoothstep(1.35,1.42,r)*smoothstep(2.35,2.1,r)*(1.-.9*smoothstep(.022,.008,abs(r-1.86)));
+    fragmentShader: `varying vec3 w;varying float r;uniform vec3 light,c;uniform sampler2D bands;
+      void main(){float d=texture2D(bands,vec2(r-1.35,.5)).r;
+        d*=smoothstep(1.35,1.42,r)*(1.-smoothstep(2.1,2.35,r))*(1.-.9*(1.-smoothstep(.008,.022,abs(r-1.86))));
         vec3 q=w-c;float along=dot(q,light);float off=length(q-light*along);
         float sh=along<0.?smoothstep(${(R * 0.97).toFixed(1)},${(R * 1.04).toFixed(1)},off):1.;
         float fw=pow(max(dot(normalize(w-cameraPosition),light),0.),3.);
@@ -144,7 +153,7 @@ export function makePlanet() {
   ring.rotation.set(-1.32, 0.3, 0);
   g.add(body, air, ring);
   g.position.set(-1180, -210, -2050);
-  g.userData.t = t; return g;
+  return g;
 }
 
 export function softTexture(size = 128, puff = false) {
@@ -168,7 +177,7 @@ export function makeDust(count) {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { dist: { value: 0 }, len: { value: 1 }, k: { value: 1 } },
-    vertexShader: `attribute float e;uniform float dist,len,k;varying float a;void main(){vec3 p=position;p.z=mod(p.z+dist,300.)-280.;float f=smoothstep(-280.,-120.,p.z)*smoothstep(18.,2.,p.z);p.z-=e*len;a=f*(1.-e)*k;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    vertexShader: `attribute float e;uniform float dist,len,k;varying float a;void main(){vec3 p=position;p.z=mod(p.z+dist,300.)-280.;float f=smoothstep(-280.,-120.,p.z)*(1.-smoothstep(2.,18.,p.z));p.z-=e*len;a=f*(1.-e)*k;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader: `varying float a;void main(){gl_FragColor=vec4(vec3(.62,.82,1.)*a,1.);}`,
   });
   const o = new THREE.LineSegments(g, m); o.frustumCulled = false; return o;

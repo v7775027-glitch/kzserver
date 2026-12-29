@@ -1,4 +1,4 @@
-// Метеориты: реальные формы астероидов (NASA) + процедурные кратеры, лавовые трещины, инстансинг и 2 уровня детализации.
+// Метеориты: модели со Sketchfab (SebastianSosnowski, CC BY 4.0) + процедурные кратеры, лавовые трещины, инстансинг и 2 уровня детализации.
 import * as THREE from 'three';
 import { STAR_DIR } from './sky.js';
 
@@ -32,23 +32,33 @@ function surfaceMap(N = 512) {
   t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
+/** Распаковывает сжатые координаты в обычные числа с плавающей точкой. */
+function unpack(a) { const o = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) o[i * a.itemSize + k] = a.getComponent(i, k); return new THREE.BufferAttribute(o, a.itemSize); }
+
 /** Вырезает кратеры и добавляет неровности прямо в геометрию. */
-function carve(src, seed) {
+function carve(src, seed, k = 1) {
   const g = new THREE.BufferGeometry(); const s = src.attributes.position, n = s.count, p = new Float32Array(n * 3);
   const R = rng(seed), v = new THREE.Vector3(), d = new THREE.Vector3(), o = new THREE.Vector3();
   const cr = Array.from({ length: 11 }, () => ({ d: new THREE.Vector3(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1).normalize(), r: 0.16 + Math.pow(R(), 2) * 0.42 }));
   const wave = Array.from({ length: 9 }, (_, i) => ({ k: new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize().multiplyScalar(2.2 + i * 1.25), f: R() * 6.28, a: 0.075 / (1 + i * 0.55) }));
   for (let i = 0; i < n; i++) {
     v.fromBufferAttribute(s, i); d.copy(v).normalize(); let h = 0;
-    for (const w of wave) h += Math.sin(o.copy(d).dot(w.k) + w.f) * w.a;
-    for (const c of cr) { const q = d.distanceTo(c.d) / c.r; if (q < 1.45) h += c.r * (q < 1 ? 0.42 * (q * q - 0.72) : 0.118 * Math.pow((1.45 - q) / 0.45, 2)); }
+    for (const w of wave) h += Math.sin(o.copy(d).dot(w.k) + w.f) * w.a * k;
+    for (const c of cr) { const q = d.distanceTo(c.d) / c.r; if (q < 1.45) h += k * c.r * (q < 1 ? 0.42 * (q * q - 0.72) : 0.118 * Math.pow((1.45 - q) / 0.45, 2)); }
     v.multiplyScalar(1 + h).toArray(p, i * 3);
   }
-  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(src.index.clone()); g.computeVertexNormals(); return g;
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(src.index.clone()); g.computeVertexNormals();
+  if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv.clone());
+  // Сглаживаем нормали на швах развёртки, иначе швы видны на свету
+  const N = g.attributes.normal, m = new Map(), key = (i) => `${s.getX(i).toFixed(3)},${s.getY(i).toFixed(3)},${s.getZ(i).toFixed(3)}`;
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(N, i); const e = m.get(key(i)); if (e) e.add(v); else m.set(key(i), v.clone()); }
+  for (let i = 0; i < n; i++) { v.copy(m.get(key(i))).normalize(); N.setXYZ(i, v.x, v.y, v.z); }
+  return g;
 }
 
-export function rockMaterial() {
+export function rockMaterial(tex) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.93, metalness: 0.06, envMapIntensity: 0.55 });
+  if (tex) { m.map = tex.map; m.normalMap = tex.normalMap; m.normalScale.setScalar(1.25); for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 4; }
   const u = m.userData.u = { tRock: { value: surfaceMap() }, uT: { value: 0 }, uStar: { value: new THREE.Vector3() } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -68,10 +78,20 @@ export function rockMaterial() {
       .replace('#include <color_fragment>', `#include <color_fragment>
         rock();
         vec3 tint=mix(vec3(.30,.235,.19),vec3(.20,.225,.26),fract(vFx.y*7.31));
+        #ifdef USE_MAP
+        diffuseColor.rgb*=(tint/.24)*(.5+rockS.b*1.0);          // текстура модели + процедурная вариация
+        #else
         diffuseColor.rgb=tint*(.18+rockS.b*1.15);
+        #endif
         diffuseColor.rgb*=1.-.75*rockS.a;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        {vec3 n=normalize(vON);vec3 g=rockG-n*dot(rockG,n);normal=normalize(vRot*normalize(n-g*1.35));}`)
+        {vec3 n=normalize(vON);vec3 g=rockG-n*dot(rockG,n);
+        #ifdef USE_NORMALMAP
+        normal=normalize(normal-vRot*g*.7);
+        #else
+        normal=normalize(vRot*normalize(n-g*1.35));
+        #endif
+        }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {float pulse=.72+.28*sin(uT*2.6+vFx.y*40.+vO.x*3.);float heat=vFx.x;
          float width=mix(.62,.12,clamp(heat*.6,0.,1.));
@@ -91,20 +111,20 @@ export function rockMaterial() {
 export class RockField {
   /** @param sources {hi:BufferGeometry[], lo:BufferGeometry[]} */
   constructor(scene, sources, max, camera) {
-    this.camera = camera; this.max = max; this.material = rockMaterial(); this.meshes = [];
+    this.camera = camera; this.max = max; this.material = rockMaterial(sources.tex); this.meshes = [];
     sources.hi.forEach((hi, i) => { const make = (g, cap) => {
-      const geo = carve(g, 100 + i * 17), m = new THREE.InstancedMesh(geo, this.material, cap);
+      const geo = carve(g, 100 + i * 17, sources.tex ? 0.4 : 1), m = new THREE.InstancedMesh(geo, this.material, cap);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.fx = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2).setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aFx', m.fx); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
-      this.meshes.push({ hi: make(hi, 40), lo: make(sources.lo[i], max) }); });
+      this.meshes.push({ hi: make(hi, 24), lo: make(sources.lo[i], max) }); });
     this.kinds = this.meshes.length; this.list = [];
     this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.S = new THREE.Vector3();
   }
   static async sources(loader, url) {
     try {
-      const g = await loader.loadAsync(url), hi = [], lo = []; g.scene.updateMatrixWorld(true);
-      g.scene.traverse((o) => { if (!o.isMesh) return; const b = o.geometry; b.applyMatrix4(o.matrixWorld); (/_hi/.test(o.name) ? hi : lo).push(b); });
-      if (hi.length && hi.length === lo.length) return { hi, lo };
+      const g = await loader.loadAsync(url), hi = [], lo = []; let tex = null; g.scene.updateMatrixWorld(true);
+      g.scene.traverse((o) => { if (!o.isMesh) return; tex = o.material.map ? o.material : null; const b = o.geometry; b.setAttribute('position', unpack(b.attributes.position)); if (b.attributes.uv) b.setAttribute('uv', unpack(b.attributes.uv)); b.applyMatrix4(o.matrixWorld); (/_hi/.test(o.name) ? hi : lo).push(b); });
+      if (hi.length && hi.length === lo.length) return { hi, lo, tex };
     } catch (e) { console.warn('asteroids.glb недоступен, форма будет процедурной', e); }
     const ico = (d) => { const g = new THREE.IcosahedronGeometry(1, d), p = g.attributes.position, m = new Map(), v = [], ix = []; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((x) => x.toFixed(4)).join(); if (!m.has(k)) { m.set(k, v.length / 3); v.push(p.getX(i), p.getY(i), p.getZ(i)); } ix.push(m.get(k)); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); o.setIndex(ix); return o; };
     return { hi: Array(5).fill(ico(12)), lo: Array(5).fill(ico(4)) };
