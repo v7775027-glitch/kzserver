@@ -48,7 +48,7 @@ const baseY = (x, z) => inBlock(x, z) || x < -RW / 2 || z < -RW / 2 || x > CX + 
 // полы разложены по клеткам 54 на 54 метра: высоту спрашивают тысячи раз за кадр
 const floorsAt = (x, z) => { if (FLH.n !== FLOORS.length) { FLH.n = FLOORS.length; FLH.m = new Map(); for (const f of FLOORS) for (let i = Math.floor(f.x0 / 54); i <= Math.floor(f.x1 / 54); i++) for (let j = Math.floor(f.z0 / 54); j <= Math.floor(f.z1 / 54); j++) { const k = i * 4096 + j, a = FLH.m.get(k); a ? a.push(f) : FLH.m.set(k, [f]) } } return FLH.m.get(Math.floor(x / 54) * 4096 + Math.floor(z / 54)) };
 const terY = (x, z) => { for (const t of TER) if (x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1) return t.y(x, z) };
-const groundY = (x, z, y) => { const L = floorsAt(x, z); if (L) for (const f of L) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return CURB + (f.f ? f.f(x, z, y) : f.y); if (z > 640 || x < -200) { const h = terY(x, z); if (h !== undefined) return CURB + h } return baseY(x, z) };
+const groundY = (x, z, y) => { const L = floorsAt(x, z); if (L) for (const f of L) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return CURB + (f.f ? f.f(x, z, y) : f.y); if (z > 640 || x < -200 || z < -13.5) { const h = terY(x, z); if (h !== undefined) return CURB + h } return baseY(x, z) };
 function streetAt(x, z) { const [i, j] = nearNode(x, z), dx = Math.abs(x - i * PITCH), dz = Math.abs(z - j * PITCH); return { i, j, name: dx < 16 && dz < 16 ? VN[i] + ' / ' + HN[j] : dx < dz ? 'ул. ' + VN[i] : 'ул. ' + HN[j] } }
 
 const STATION = { bi: 2, bj: 3 };

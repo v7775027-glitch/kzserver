@@ -13,6 +13,7 @@ PL.D.casual.o = 1;
 PL.make = p => {
   const R = seeded(p.id * 7919 + 13), D = PL.D[p.ch], q = p.rig.pl = { g: p.gender === 'f' ? 1 : 0 }; for (let i = 0; i < 4; i++) R();
   q.old = p.kind === 'civ' && !p.hostage && R() < .16 ? 1 : 0; q.pace = .92 + R() * .16; q.arm = .75 + R() * .55; q.sway = q.g ? .055 + R() * .04 : .018 + R() * .02; q.lean = (R() - .4) * .05; q.side = R() < .5 ? 1 : -1; q.ph = R() * 6.28; q.wide = R();
+  if (D && p.look?.wear) { [q.T, q.B] = p.look.wear.map(PL.c); return q }
   if (!D || p === G.player || p.look || p.keep && p.name && p.st7) return q;
   const L = PL.top[q.g ? 'f' : 'm'], pk = a => PL.c(a[R() * a.length | 0]); if (R() < .86) { q.T = pk(D[3] ? PL.suit : L); q.B = D[3] ? q.T : R() < .75 ? pk(PL.bot) : null } if (q.old) q.H = PL.c('.42,.42,.43'); else if (R() < .6) q.H = PL.c(PL.hair[R() * 5 | 0]);
   const tn = .9 + R() * .2; q.S = [tn, tn * (.97 + R() * .05), tn * (.95 + R() * .08)]; const h = (.955 + R() * .085) * (q.old ? .97 : 1), w = .96 + R() * .1; q.h = h; p.rig.root.scaling.set(p.rig.scale * h * w, p.rig.scale * h, p.rig.scale * h * w); return q
