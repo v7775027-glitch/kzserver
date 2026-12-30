@@ -61,7 +61,7 @@ STATION.garage = { x: STATION.lot.x + 14, z: STATION.lot.z - 13 };
 const ROLES = [
   { id: 'patrol', name: 'Патрульный', tag: 'Улицы, вызовы, проверка документов', weapons: ['hands', 'taser', 'pistol'], cars: ['strazh_p', 'marshal', 'vektor_p', 'dozor', 'rapid_p', 'strizh', 'kryazh_p', 'kadet_p'], calls: { theft: 3, robbery: 2, fight: 3, drunk: 2, suspicious: 3, crash: 2, escape: 2, hostage: .4 },
     looks: [{ n: 'Полевая, с рацией, женщина', ch: 'cop' }, { n: 'Полевая с фуражкой', ch: 'cadet' }, { n: 'Летняя тёмно-синяя', ch: 'off_m' }, { n: 'Летняя, офицер-женщина', ch: 'off_f' }, { n: 'Чёрная ночная', ch: 'off_m', tint: [.035, .036, .042], gain: 5 }, { n: 'Песочная шерифская', ch: 'off_m', tint: [.42, .33, .2], gain: 5 }, { n: 'Песочная, женщина', ch: 'off_f', tint: [.42, .33, .2], gain: 5 }] },
-  { id: 'swat', name: 'Спецназ', tag: 'Заложники, вооружённые группы, штурм', weapons: ['hands', 'carbine', 'smg', 'shotgun', 'sniper', 'shield', 'pistol', 'flash'], cars: ['grom', 'tigr', 'bulat', 'strazh_t', 'bastion'], calls: { hostage: 4, robbery: 4, theft: 1, escape: 1 }, armor: 100,
+  { id: 'swat', name: 'Спецназ', tag: 'Заложники, вооружённые группы, штурм', weapons: ['hands', 'carbine', 'smg', 'shotgun', 'sniper', 'shield', 'pistol', 'flash'], cars: ['grom', 'gromb', 'tigr', 'bulat', 'strazh_t', 'bastion'], calls: { hostage: 4, robbery: 4, theft: 1, escape: 1 }, armor: 100,
     looks: [{ n: 'Оператор, тяжёлая броня', ch: 'swop' }, { n: 'Штурмовик с ночным прибором', ch: 'm4' }, { n: 'Синий комплект, маска', ch: 'sf' }, { n: 'Чёрный штурмовой комплект', ch: 'off_tac', gear: 'swat', back: 'СПЕЦНАЗ', tint: [.085, .092, .105], gain: 4 }, { n: 'Лесной комплект', ch: 'off_tac', gear: 'swatg', back: 'СПЕЦНАЗ', tint: [.1, .115, .07], gain: 4 }, { n: 'Без шлема, в кепке', ch: 'off_tac', back: 'СПЕЦНАЗ', tint: [.16, .135, .09], gain: 4 }] },
   { id: 'det', name: 'Детектив', tag: 'Под прикрытием, машины без маркировки', weapons: ['hands', 'pistol'], cars: ['strazh_u', 'vektor_u', 'rapid_u', 'vihr_u', 'bazalt_u', 'kryazh_u', 'shtorm_u', 'gurami', 'dozor_u'], calls: { suspicious: 4, theft: 3, robbery: 2, escape: 2, fight: 1 },
     looks: [{ n: 'Куртка и капюшон', ch: 'hero' }, { n: 'Футболка и джинсы', ch: 'marko' }, { n: 'Поло и очки', ch: 'casual' }, { n: 'Жилет и галстук', ch: 'eric' }, { n: 'Деловой костюм', ch: 'bizman' }, { n: 'Пиджак, женщина', ch: 'carla' }] },
@@ -88,6 +88,7 @@ const FLEET = {
   dozor_u: { name: 'Дозор', sub: 'Без маркировки, тёмно-синий', body: 'doz', paint: '#0c1a33', hide: 1 },
   kadet_p: { name: 'Кадет', sub: 'Городской седан, маркировка', body: 'kiri', paint: '#e8ebee', livery: 'city', bar: 1 },
   grom: { name: 'Гром', sub: 'Серый броневик спецназа', body: 'grom', paint: '#6d757d', livery: 'swat', bar: 1 },
+  gromb: { name: 'Гром Чёрный', sub: 'Чёрный броневик спецназа', body: 'grom', paint: '#22262b', livery: 'swatb', bar: 1 },
   tigr: { name: 'Барс', sub: 'Лёгкий броневик, новый', body: 'tigr', paint: '#6b737b', livery: 'swat', bar: 1 },
   bastion: { name: 'Бастион', sub: 'Броневик старого образца', body: 'armor', paint: '#6f777f', livery: 'swat', bar: 1 },
   strazh_t: { name: 'Страж-Т', sub: 'Внедорожник, скрытая маркировка', body: 'stz', paint: '#0b0c0e', livery: 'ghost', hide: 1 },
